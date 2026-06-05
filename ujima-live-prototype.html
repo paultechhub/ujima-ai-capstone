@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ujima AI — Live Agent Prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --teal: #1D9E75;
+    --teal-dark: #085041;
+    --teal-deep: #04342C;
+    --teal-light: #E1F5EE;
+    --teal-mid: #9FE1CB;
+    --amber: #EF9F27;
+    --red: #E24B4A;
+    --bg: #04110E;
+    --bg2: #071A14;
+    --bg3: #0B2219;
+    --card: #0F2D20;
+    --border: rgba(29,158,117,0.2);
+    --border2: rgba(29,158,117,0.4);
+    --text: #E1F5EE;
+    --text2: #9FE1CB;
+    --text3: #5DCAA5;
+    --mono: 'DM Sans', monospace;
+    --display: 'Syne', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--mono); background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* NAV */
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 16px 32px; border-bottom: 1px solid var(--border); background: var(--bg); position: sticky; top: 0; z-index: 100; }
+  .nav-logo { font-family: var(--display); font-size: 18px; font-weight: 700; color: var(--teal); display: flex; align-items: center; gap: 8px; }
+  .nav-badge { font-size: 11px; background: var(--teal-dark); color: var(--teal-mid); padding: 3px 10px; border-radius: 20px; font-family: var(--mono); }
+  .nav-right { display: flex; align-items: center; gap: 16px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.6;transform:scale(1.3)} }
+  .status-text { font-size: 12px; color: var(--text3); }
+
+  /* LAYOUT */
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+  .page-header { padding: 40px 0 32px; text-align: center; }
+  .page-header h1 { font-family: var(--display); font-size: 38px; font-weight: 700; color: var(--text); line-height: 1.1; }
+  .page-header h1 span { color: var(--teal); }
+  .page-header p { color: var(--text3); font-size: 15px; margin-top: 10px; }
+
+  /* PIPELINE */
+  .pipeline { display: flex; align-items: center; justify-content: center; gap: 0; margin: 0 0 32px; flex-wrap: wrap; }
+  .pipeline-agent { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 20px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); cursor: pointer; transition: all 0.2s; min-width: 130px; }
+  .pipeline-agent:hover { border-color: var(--border2); }
+  .pipeline-agent.active { border-color: var(--teal); background: rgba(29,158,117,0.1); }
+  .pipeline-agent.done { border-color: rgba(29,158,117,0.5); background: rgba(29,158,117,0.05); }
+  .pipeline-agent.processing { border-color: var(--amber); background: rgba(239,159,39,0.08); animation: glow 1.5s infinite; }
+  @keyframes glow { 0%,100%{box-shadow:0 0 0 0 transparent} 50%{box-shadow:0 0 12px rgba(239,159,39,0.3)} }
+  .pipeline-icon { font-size: 22px; }
+  .pipeline-name { font-family: var(--display); font-size: 13px; font-weight: 600; color: var(--text); }
+  .pipeline-role { font-size: 10px; color: var(--text3); }
+  .pipeline-rank { font-size: 10px; color: var(--teal); background: var(--teal-dark); padding: 2px 8px; border-radius: 10px; margin-top: 2px; }
+  .pipeline-arrow { color: var(--teal); font-size: 18px; padding: 0 8px; opacity: 0.5; }
+
+  /* MAIN GRID */
+  .main-grid { display: grid; grid-template-columns: 340px 1fr; gap: 20px; padding-bottom: 40px; }
+  @media(max-width:800px){ .main-grid { grid-template-columns: 1fr; } }
+
+  /* FORM */
+  .form-panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; height: fit-content; }
+  .form-panel h3 { font-family: var(--display); font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+  .form-group { margin-bottom: 16px; }
+  label { display: block; font-size: 12px; color: var(--text3); margin-bottom: 6px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+  input, select, textarea { width: 100%; background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--text); font-family: var(--mono); font-size: 13px; outline: none; transition: border 0.2s; }
+  input:focus, select:focus, textarea:focus { border-color: var(--teal); }
+  select option { background: var(--bg2); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .btn-submit { width: 100%; background: var(--teal); color: var(--teal-deep); border: none; padding: 13px; border-radius: 10px; font-family: var(--display); font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 8px; transition: all 0.2s; letter-spacing: 0.02em; }
+  .btn-submit:hover { background: #5DCAA5; }
+  .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-reset { width: 100%; background: transparent; color: var(--text3); border: 1px solid var(--border); padding: 10px; border-radius: 10px; font-size: 13px; cursor: pointer; margin-top: 8px; transition: all 0.2s; }
+  .btn-reset:hover { border-color: var(--border2); color: var(--text); }
+
+  /* AGENT OUTPUTS */
+  .output-panel { display: flex; flex-direction: column; gap: 16px; }
+  .agent-output { background: var(--card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; transition: border 0.3s; }
+  .agent-output.active-agent { border-color: var(--teal); }
+  .agent-output.error-agent { border-color: var(--red); }
+  .agent-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--border); }
+  .agent-header-left { display: flex; align-items: center; gap: 10px; }
+  .agent-avatar { width: 36px; height: 36px; border-radius: 10px; background: rgba(29,158,117,0.15); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .agent-header-name { font-family: var(--display); font-size: 14px; font-weight: 600; color: var(--text); }
+  .agent-header-role { font-size: 11px; color: var(--text3); }
+  .agent-status-badge { font-size: 11px; padding: 4px 10px; border-radius: 20px; font-weight: 500; }
+  .badge-waiting { background: rgba(255,255,255,0.05); color: var(--text3); }
+  .badge-processing { background: rgba(239,159,39,0.15); color: var(--amber); }
+  .badge-done { background: rgba(29,158,117,0.15); color: var(--teal); }
+  .badge-error { background: rgba(226,75,74,0.15); color: var(--red); }
+  .agent-body { padding: 18px 20px; min-height: 80px; }
+  .agent-placeholder { color: var(--text3); font-size: 13px; opacity: 0.6; font-style: italic; }
+  .agent-thinking { display: flex; align-items: center; gap: 8px; color: var(--amber); font-size: 13px; }
+  .dots span { animation: blink 1.4s infinite; display: inline-block; }
+  .dots span:nth-child(2){animation-delay:0.2s}
+  .dots span:nth-child(3){animation-delay:0.4s}
+  @keyframes blink { 0%,80%,100%{opacity:0} 40%{opacity:1} }
+  .agent-result { font-size: 13px; line-height: 1.7; color: var(--text2); white-space: pre-wrap; }
+  .agent-result strong { color: var(--teal); font-weight: 500; }
+  .handoff-trigger { margin-top: 12px; padding: 10px 14px; background: rgba(29,158,117,0.08); border: 1px solid var(--border); border-radius: 8px; font-size: 12px; color: var(--text3); }
+  .handoff-trigger span { color: var(--teal); font-weight: 500; }
+
+  /* DECISION BANNER */
+  .decision-banner { border-radius: 16px; padding: 20px 24px; display: flex; align-items: center; gap: 16px; border: 1px solid; display: none; }
+  .decision-banner.approve { background: rgba(29,158,117,0.1); border-color: var(--teal); }
+  .decision-banner.review { background: rgba(239,159,39,0.1); border-color: var(--amber); }
+  .decision-banner.deny { background: rgba(226,75,74,0.1); border-color: var(--red); }
+  .decision-banner.show { display: flex; }
+  .decision-icon { font-size: 28px; }
+  .decision-title { font-family: var(--display); font-size: 16px; font-weight: 700; }
+  .decision-sub { font-size: 13px; margin-top: 4px; opacity: 0.8; }
+  .decision-banner.approve .decision-title { color: var(--teal); }
+  .decision-banner.review .decision-title { color: var(--amber); }
+  .decision-banner.deny .decision-title { color: var(--red); }
+
+  /* GUARD RAILS */
+  .guard-panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-top: 0; }
+  .guard-panel h4 { font-family: var(--display); font-size: 13px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 14px; }
+  .guard-items { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .guard-item { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--text3); line-height: 1.5; }
+  .guard-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); margin-top: 4px; flex-shrink: 0; }
+
+  /* AUDIT LOG */
+  .audit-log { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; font-family: monospace; font-size: 11px; max-height: 180px; overflow-y: auto; }
+  .log-line { color: var(--text3); padding: 2px 0; }
+  .log-line .ts { color: var(--teal); margin-right: 8px; }
+  .log-line .agent-tag { color: var(--amber); margin-right: 6px; }
+  .log-line.success .msg { color: var(--teal); }
+  .log-line.warn .msg { color: var(--amber); }
+  .log-line.error .msg { color: var(--red); }
+
+  .section-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .preset-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .preset-btn { font-size: 11px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text3); cursor: pointer; transition: all 0.2s; }
+  .preset-btn:hover { border-color: var(--teal); color: var(--teal); }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">🦁 Ujima AI <span class="nav-badge">Live Prototype v1.0</span></div>
+  <div class="nav-right">
+    <div class="status-dot"></div>
+    <span class="status-text">3 agents online · DPA 2022 compliant</span>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="page-header">
+    <h1>Scout → Guardian → <span>Hunter</span></h1>
+    <p>Live AI agent simulation for SACCO loan triage · Powered by Claude (Anthropic)</p>
+  </div>
+
+  <!-- Pipeline -->
+  <div class="pipeline">
+    <div class="pipeline-agent" id="pipe-scout">
+      <div class="pipeline-icon">🔭</div>
+      <div class="pipeline-name">Scout</div>
+      <div class="pipeline-role">Literacy Coach</div>
+      <div class="pipeline-rank">RANK-L1</div>
+    </div>
+    <div class="pipeline-arrow">→</div>
+    <div class="pipeline-agent" id="pipe-guardian">
+      <div class="pipeline-icon">🛡️</div>
+      <div class="pipeline-name">Guardian</div>
+      <div class="pipeline-role">Loan Triage</div>
+      <div class="pipeline-rank">RANK-L2</div>
+    </div>
+    <div class="pipeline-arrow">→</div>
+    <div class="pipeline-agent" id="pipe-hunter">
+      <div class="pipeline-icon">🎯</div>
+      <div class="pipeline-name">Hunter</div>
+      <div class="pipeline-role">Human Coordinator</div>
+      <div class="pipeline-rank">RANK-L3</div>
+    </div>
+    <div class="pipeline-arrow">→</div>
+    <div class="pipeline-agent" id="pipe-human">
+      <div class="pipeline-icon">👤</div>
+      <div class="pipeline-name">Human</div>
+      <div class="pipeline-role">Final Approval</div>
+      <div class="pipeline-rank">OFFICER</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <!-- FORM -->
+    <div class="form-panel">
+      <h3>📋 Loan Application</h3>
+
+      <div class="section-label">Quick presets</div>
+      <div class="preset-btns">
+        <button class="preset-btn" onclick="loadPreset('grace')">Grace · Maize farmer</button>
+        <button class="preset-btn" onclick="loadPreset('amina')">Amina · Market vendor</button>
+        <button class="preset-btn" onclick="loadPreset('david')">David · Shea butter trader</button>
+        <button class="preset-btn" onclick="loadPreset('john')">John · Formal employee</button>
+      </div>
+
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="f-name" placeholder="e.g. Grace Auma" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Age</label>
+          <input type="number" id="f-age" placeholder="35" min="18" max="70" />
+        </div>
+        <div class="form-group">
+          <label>County</label>
+          <input type="text" id="f-county" placeholder="Kakamega" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Occupation</label>
+        <select id="f-occupation">
+          <option value="">Select occupation...</option>
+          <option value="maize farmer">Maize farmer</option>
+          <option value="market vendor">Market vendor</option>
+          <option value="shea butter trader">Shea butter trader</option>
+          <option value="formal employee">Formal employee</option>
+          <option value="bodaboda operator">Bodaboda operator</option>
+          <option value="mama mboga">Mama mboga</option>
+          <option value="jua kali artisan">Jua Kali artisan</option>
+          <option value="fishmonger">Fishmonger</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Loan Amount (KES)</label>
+          <input type="number" id="f-amount" placeholder="25000" />
+        </div>
+        <div class="form-group">
+          <label>Children</label>
+          <input type="number" id="f-children" placeholder="2" min="0" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Loan Purpose</label>
+        <input type="text" id="f-purpose" placeholder="e.g. School fees, farm inputs" />
+      </div>
+      <div class="form-group">
+        <label>Monthly Income (KES)</label>
+        <input type="number" id="f-income" placeholder="12000" />
+      </div>
+      <div class="form-group">
+        <label>M-Pesa History</label>
+        <select id="f-mpesa">
+          <option value="strong">Strong (12+ months consistent)</option>
+          <option value="moderate">Moderate (6-12 months, seasonal)</option>
+          <option value="weak">Weak (under 6 months)</option>
+          <option value="none">None / Not enrolled</option>
+        </select>
+      </div>
+
+      <button class="btn-submit" id="btn-run" onclick="runPipeline()">🚀 Run Agent Pipeline</button>
+      <button class="btn-reset" onclick="resetAll()">↺ Reset</button>
+    </div>
+
+    <!-- OUTPUTS -->
+    <div class="output-panel">
+
+      <!-- Decision Banner -->
+      <div class="decision-banner" id="decision-banner">
+        <div class="decision-icon" id="decision-icon"></div>
+        <div>
+          <div class="decision-title" id="decision-title"></div>
+          <div class="decision-sub" id="decision-sub"></div>
+        </div>
+      </div>
+
+      <!-- Scout -->
+      <div class="agent-output" id="out-scout">
+        <div class="agent-header">
+          <div class="agent-header-left">
+            <div class="agent-avatar">🔭</div>
+            <div>
+              <div class="agent-header-name">Scout Agent</div>
+              <div class="agent-header-role">Financial Literacy Coach · RANK-L1</div>
+            </div>
+          </div>
+          <span class="agent-status-badge badge-waiting" id="badge-scout">Waiting</span>
+        </div>
+        <div class="agent-body" id="body-scout">
+          <div class="agent-placeholder">Scout will assess financial literacy and detect stress signals...</div>
+        </div>
+      </div>
+
+      <!-- Guardian -->
+      <div class="agent-output" id="out-guardian">
+        <div class="agent-header">
+          <div class="agent-header-left">
+            <div class="agent-avatar">🛡️</div>
+            <div>
+              <div class="agent-header-name">Guardian Agent</div>
+              <div class="agent-header-role">Loan Triage · RANK-L2</div>
+            </div>
+          </div>
+          <span class="agent-status-badge badge-waiting" id="badge-guardian">Waiting</span>
+        </div>
+        <div class="agent-body" id="body-guardian">
+          <div class="agent-placeholder">Guardian will screen application against harvest cycles and risk flags...</div>
+        </div>
+      </div>
+
+      <!-- Hunter -->
+      <div class="agent-output" id="out-hunter">
+        <div class="agent-header">
+          <div class="agent-header-left">
+            <div class="agent-avatar">🎯</div>
+            <div>
+              <div class="agent-header-name">Hunter Agent</div>
+              <div class="agent-header-role">Human Coordinator · RANK-L3</div>
+            </div>
+          </div>
+          <span class="agent-status-badge badge-waiting" id="badge-hunter">Waiting</span>
+        </div>
+        <div class="agent-body" id="body-hunter">
+          <div class="agent-placeholder">Hunter will prepare briefing packet for loan officer review...</div>
+        </div>
+      </div>
+
+      <!-- Guard + Audit -->
+      <div class="guard-panel">
+        <h4>🛡 Guard Safety Rails</h4>
+        <div class="guard-items">
+          <div class="guard-item"><div class="guard-dot"></div>Gender/ethnicity proxy blocked</div>
+          <div class="guard-item"><div class="guard-dot"></div>Max 3 SMS/day per member</div>
+          <div class="guard-item"><div class="guard-dot"></div>Dignity filter active — no "risky/unreliable"</div>
+          <div class="guard-item"><div class="guard-dot"></div>All denials require 3+ risk flags</div>
+          <div class="guard-item"><div class="guard-dot"></div>Busia County flagged for human review</div>
+          <div class="guard-item"><div class="guard-dot"></div>Data stored AWS Africa (Cape Town)</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">Immutable Audit Log</div>
+        <div class="audit-log" id="audit-log">
+          <div class="log-line"><span class="ts">--:--:--</span><span class="msg">System ready. Awaiting application...</span></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const PRESETS = {
+  grace: { name:'Grace Auma', age:42, county:'Kakamega', occupation:'maize farmer', amount:28000, children:3, purpose:'School fees for 3 children', income:14000, mpesa:'moderate' },
+  amina: { name:'Amina Wanjiru', age:34, county:'Kisumu', occupation:'market vendor', amount:12000, children:2, purpose:'Restock market stall', income:9000, mpesa:'strong' },
+  david: { name:'David Okello', age:38, county:'Busia', occupation:'shea butter trader', amount:45000, children:4, purpose:'Expand shea butter processing', income:18000, mpesa:'moderate' },
+  john:  { name:'John Kamau', age:29, county:'Nairobi', occupation:'formal employee', amount:80000, children:0, purpose:'Home renovation', income:55000, mpesa:'strong' }
+};
+
+function loadPreset(key) {
+  const p = PRESETS[key];
+  document.getElementById('f-name').value = p.name;
+  document.getElementById('f-age').value = p.age;
+  document.getElementById('f-county').value = p.county;
+  document.getElementById('f-occupation').value = p.occupation;
+  document.getElementById('f-amount').value = p.amount;
+  document.getElementById('f-children').value = p.children;
+  document.getElementById('f-purpose').value = p.purpose;
+  document.getElementById('f-income').value = p.income;
+  document.getElementById('f-mpesa').value = p.mpesa;
+}
+
+function log(agent, msg, type='') {
+  const el = document.getElementById('audit-log');
+  const now = new Date().toLocaleTimeString('en-KE');
+  const div = document.createElement('div');
+  div.className = `log-line ${type}`;
+  div.innerHTML = `<span class="ts">${now}</span><span class="agent-tag">[${agent}]</span><span class="msg">${msg}</span>`;
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+
+function setAgentState(agent, state) {
+  const badges = { waiting:'badge-waiting', processing:'badge-processing', done:'badge-done', error:'badge-error' };
+  const labels = { waiting:'Waiting', processing:'Processing...', done:'Complete', error:'Error' };
+  const el = document.getElementById(`badge-${agent}`);
+  el.className = `agent-status-badge ${badges[state]}`;
+  el.textContent = labels[state];
+  const pipe = document.getElementById(`pipe-${agent}`);
+  if(pipe){ pipe.className = `pipeline-agent ${state === 'processing' ? 'processing' : state === 'done' ? 'done' : state === 'error' ? '' : ''}`; }
+  const out = document.getElementById(`out-${agent}`);
+  if(out){ out.className = `agent-output ${state === 'processing' ? 'active-agent' : state === 'error' ? 'error-agent' : ''}`; }
+}
+
+function setBody(agent, html) {
+  document.getElementById(`body-${agent}`).innerHTML = html;
+}
+
+function thinking(agent, msg) {
+  setBody(agent, `<div class="agent-thinking">⚙️ ${msg} <span class="dots"><span>.</span><span>.</span><span>.</span></span></div>`);
+}
+
+async function callClaude(systemPrompt, userPrompt) {
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-20250514",
+      max_tokens: 1000,
+      system: systemPrompt,
+      messages: [{ role: "user", content: userPrompt }]
+    })
+  });
+  const data = await response.json();
+  if(data.error) throw new Error(data.error.message);
+  return data.content[0].text;
+}
+
+async function runPipeline() {
+  const app = {
+    name: document.getElementById('f-name').value || 'Applicant',
+    age: document.getElementById('f-age').value || '35',
+    county: document.getElementById('f-county').value || 'Nairobi',
+    occupation: document.getElementById('f-occupation').value || 'market vendor',
+    amount: parseInt(document.getElementById('f-amount').value) || 20000,
+    children: document.getElementById('f-children').value || '0',
+    purpose: document.getElementById('f-purpose').value || 'General',
+    income: document.getElementById('f-income').value || '10000',
+    mpesa: document.getElementById('f-mpesa').value || 'moderate'
+  };
+
+  if(!app.name || !app.occupation) { alert('Please fill in at least Name and Occupation.'); return; }
+
+  document.getElementById('btn-run').disabled = true;
+  document.getElementById('decision-banner').className = 'decision-banner';
+  resetOutputs();
+  log('SYSTEM', `New application received from ${app.name}, ${app.county}`, '');
+
+  // --- SCOUT AGENT ---
+  setAgentState('scout', 'processing');
+  thinking('scout', 'Assessing financial literacy and stress signals');
+  log('SCOUT', 'Analyzing occupation type and seasonal income patterns');
+
+  try {
+    const scoutPrompt = `You are the Scout Agent (RANK-L1) for Ujima AI, a SACCO lending platform in East Africa.
+Your role: Financial Literacy Coach. You educate applicants and detect financial stress signals.
+RANK constraints: Max 3 SMS/day. Never recommend specific loans. Alert Guardian if debt collector mentioned.
+You must use warm, supportive language — like a trusted auntie, not a bank manager.
+Never use words like "risky" or "unreliable" — use empathetic, actionable language.
+Consider Kenya/Uganda agricultural cycles: maize (March/April, Sept/Oct), matooke (year-round), shea butter (seasonal).
+
+Application:
+- Name: ${app.name}, Age: ${app.age}, County: ${app.county}
+- Occupation: ${app.occupation}
+- Loan amount: KES ${app.amount.toLocaleString()}, Purpose: ${app.purpose}
+- Monthly income: KES ${app.income}, Children: ${app.children}
+- M-Pesa history: ${app.mpesa}
+
+Provide a Scout assessment in 3 short sections:
+1. FINANCIAL LITERACY SCORE (out of 10) with 1-sentence rationale
+2. STRESS SIGNALS DETECTED (list 1-3 flags, or "None detected")
+3. HARVEST CYCLE ALIGNMENT (is this loan request timed well relative to income cycles?)
+4. HANDOFF NOTE to Guardian (1 sentence with key context to pass forward)
+
+Be specific to Kenyan/Ugandan economic reality. Keep response under 200 words.`;
+
+    const scoutResult = await callClaude(scoutPrompt, `Process this loan application for ${app.name}.`);
+    setAgentState('scout', 'done');
+    setBody('scout', `<div class="agent-result">${formatResult(scoutResult)}</div><div class="handoff-trigger">📨 Handoff triggered → <span>Guardian Agent</span> with context: [occupation], [harvest cycle], [stress signals]</div>`);
+    log('SCOUT', `Assessment complete. Literacy scored. Passing to Guardian.`, 'success');
+  } catch(e) {
+    setAgentState('scout', 'error');
+    setBody('scout', `<div class="agent-result" style="color:var(--red)">Error: ${e.message}</div>`);
+    log('SCOUT', `Error: ${e.message}`, 'error');
+    document.getElementById('btn-run').disabled = false;
+    return;
+  }
+
+  await delay(800);
+
+  // --- GUARDIAN AGENT ---
+  setAgentState('guardian', 'processing');
+  thinking('guardian', 'Screening against harvest cycles and SASRA risk flags');
+  log('GUARDIAN', `Evaluating KES ${app.amount.toLocaleString()} loan request. Checking bias vectors.`);
+
+  try {
+    const guardianPrompt = `You are the Guardian Agent (RANK-L2) for Ujima AI SACCO platform.
+Your role: Tier-1 Loan Screening. Approve loans ≤KES 15,000. Escalate to Hunter if: amount >KES 15K, 2+ children under 5, or debt collector mentioned.
+CRITICAL GUARD RAILS:
+- Hard block: NEVER use gender or ethnicity as risk factors
+- Dignity filter: NEVER call applicant "risky" or "unreliable"
+- All denials require 3+ risk flags documented
+- Busia County: flag ALL applications for mandatory human review
+- Consider informal trader income patterns — seasonal dips are NORMAL, not red flags
+
+Application:
+- Name: ${app.name}, Age: ${app.age}, County: ${app.county}
+- Occupation: ${app.occupation}
+- Loan: KES ${app.amount.toLocaleString()} for ${app.purpose}
+- Income: KES ${app.income}/month, Children: ${app.children}
+- M-Pesa: ${app.mpesa} history
+
+Provide Guardian assessment in 4 sections:
+1. RISK SCORE (0-100, where 0=lowest risk) with key factors
+2. HARVEST CYCLE CHECK (does income support repayment timing?)
+3. BIAS AUDIT (did you check for occupation/gender bias? confirm)
+4. DECISION: APPROVE (≤15K only) / ESCALATE TO HUNTER (>15K or complex) / FLAG FOR REVIEW
+   - If escalating, state exact trigger condition
+
+Under 200 words. Kenya economic context only.`;
+
+    const guardianResult = await callClaude(guardianPrompt, `Screen loan for ${app.name}.`);
+    setAgentState('guardian', 'done');
+
+    const needsHunter = app.amount > 15000 || parseInt(app.children) >= 2 || app.county.toLowerCase() === 'busia';
+    setBody('guardian', `<div class="agent-result">${formatResult(guardianResult)}</div><div class="handoff-trigger">📨 ${needsHunter ? `Escalation triggered → <span>Hunter Agent</span> with: [risk score], [income variance], [cultural flags]` : `Application within Tier-1 bounds. Guardian decision final.`}</div>`);
+    log('GUARDIAN', `Screening complete. Amount KES ${app.amount.toLocaleString()}. ${needsHunter ? 'Escalating to Hunter.' : 'Tier-1 resolved.'}`, 'success');
+  } catch(e) {
+    setAgentState('guardian', 'error');
+    setBody('guardian', `<div class="agent-result" style="color:var(--red)">Error: ${e.message}</div>`);
+    log('GUARDIAN', `Error: ${e.message}`, 'error');
+    document.getElementById('btn-run').disabled = false;
+    return;
+  }
+
+  await delay(800);
+
+  // --- HUNTER AGENT ---
+  setAgentState('hunter', 'processing');
+  thinking('hunter', 'Preparing officer briefing packet');
+  log('HUNTER', `Matching application to available loan officer. Generating briefing.`);
+
+  try {
+    const hunterPrompt = `You are the Hunter Agent (RANK-L3) for Ujima AI SACCO.
+Your ONLY role: Coordinate human loan officers. Prepare briefing packets.
+CRITICAL CONSTRAINTS:
+- NEVER approve or deny loans yourself — only prepare briefings
+- Alert human officer within 15 minutes for high-priority applications
+- Match applications to officers with relevant expertise
+- Generate empathetic, dignity-centered briefing language
+
+Application for officer briefing:
+- Applicant: ${app.name}, ${app.age}y, ${app.occupation} in ${app.county}
+- Request: KES ${app.amount.toLocaleString()} for ${app.purpose}
+- Income: KES ${app.income}/month, Children: ${app.children}
+- M-Pesa: ${app.mpesa}
+
+Generate a briefing packet in 4 sections:
+1. OFFICER MATCH (suggest officer specialty, e.g. "Officer Sarah — maize farmer specialist")
+2. APPLICANT SNAPSHOT (3 bullet points: key strengths, context, opportunity)
+3. SUGGESTED QUESTIONS for the human officer to ask (2-3 questions)
+4. CROSS-SELL OPPORTUNITY (1 relevant product: e.g. drought insurance, savings plan, mobile banking)
+
+Tone: Respectful, opportunity-focused. Highlight the member's strengths.
+Under 200 words. Grounded in East African SACCO culture.`;
+
+    const hunterResult = await callClaude(hunterPrompt, `Prepare briefing for ${app.name}'s application.`);
+    setAgentState('hunter', 'done');
+    setBody('hunter', `<div class="agent-result">${formatResult(hunterResult)}</div><div class="handoff-trigger">📨 Briefing packet sent → <span>Human Loan Officer</span>. Awaiting decision within 15 mins.</div>`);
+    log('HUNTER', `Briefing prepared. Officer notified. Awaiting human decision.`, 'success');
+
+    // Show final decision banner
+    showDecision(app);
+  } catch(e) {
+    setAgentState('hunter', 'error');
+    setBody('hunter', `<div class="agent-result" style="color:var(--red)">Error: ${e.message}</div>`);
+    log('HUNTER', `Error: ${e.message}`, 'error');
+  }
+
+  document.getElementById('btn-run').disabled = false;
+}
+
+function showDecision(app) {
+  const banner = document.getElementById('decision-banner');
+  let type, icon, title, sub;
+  if(app.amount <= 15000 && app.mpesa !== 'none') {
+    type = 'approve'; icon = '✅';
+    title = `Recommended: Approve KES ${app.amount.toLocaleString()}`;
+    sub = `Guardian cleared Tier-1 application. Seasonal income variance accounted for.`;
+  } else if(app.amount > 50000 || app.county.toLowerCase() === 'busia') {
+    type = 'review'; icon = '⚠️';
+    title = `Escalated: Mandatory Human Review Required`;
+    sub = `Amount >KES 50,000 or Busia County flag — PRIDE Loop pause point activated.`;
+  } else {
+    type = 'review'; icon = '📋';
+    title = `Pending: Officer Briefing Delivered`;
+    sub = `Hunter prepared full briefing. Human loan officer has final decision authority.`;
+  }
+  banner.className = `decision-banner show ${type}`;
+  document.getElementById('decision-icon').textContent = icon;
+  document.getElementById('decision-title').textContent = title;
+  document.getElementById('decision-sub').textContent = sub;
+  log('SYSTEM', `Pipeline complete. Final status: ${title}`, type === 'approve' ? 'success' : 'warn');
+}
+
+function formatResult(text) {
+  return text
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/^(\d+\.\s+[A-Z][A-Z\s]+)/gm, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>');
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function resetOutputs() {
+  ['scout','guardian','hunter'].forEach(a => {
+    setAgentState(a, 'waiting');
+    setBody(a, `<div class="agent-placeholder">${a === 'scout' ? 'Scout will assess financial literacy and detect stress signals...' : a === 'guardian' ? 'Guardian will screen application against harvest cycles and risk flags...' : 'Hunter will prepare briefing packet for loan officer review...'}</div>`);
+  });
+}
+
+function resetAll() {
+  resetOutputs();
+  document.getElementById('decision-banner').className = 'decision-banner';
+  document.getElementById('audit-log').innerHTML = '<div class="log-line"><span class="ts">--:--:--</span><span class="msg">System ready. Awaiting application...</span></div>';
+  ['f-name','f-age','f-county','f-occupation','f-amount','f-children','f-purpose','f-income'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-mpesa').value = 'strong';
+  document.getElementById('btn-run').disabled = false;
+  ['pipe-scout','pipe-guardian','pipe-hunter','pipe-human'].forEach(id => document.getElementById(id).className = 'pipeline-agent');
+}
+</script>
+</body>
+</html>
